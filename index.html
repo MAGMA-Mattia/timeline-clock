@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#05070d" />
+  <title>TimeLine Android - Magic Lock Screen</title>
+
+  <style>
+    :root {
+      --bg-image: none;
+      --clock-scale: 1;
+      --clock-weight: 300;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #05070d;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+
+    /* Sfondo personalizzabile con gradiente scuro elegante di default */
+    .lockscreen-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background:
+        radial-gradient(circle at 22% 18%, rgba(44, 72, 138, 0.38), transparent 46%),
+        radial-gradient(circle at 82% 76%, rgba(88, 42, 124, 0.30), transparent 52%),
+        linear-gradient(165deg, #10141f 0%, #07090f 55%, #0c0913 100%);
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+    }
+
+    .lockscreen-bg.has-custom-image {
+      background-image: var(--bg-image);
+      background-size: cover;
+      background-position: center;
+    }
+
+    .bg-vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0.45) 0%,
+        rgba(0, 0, 0, 0.08) 35%,
+        rgba(0, 0, 0, 0.14) 70%,
+        rgba(0, 0, 0, 0.50) 100%
+      );
+    }
+
+    /* Contenitore principale schermata di blocco */
+    .lockscreen {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100dvh;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) 22px max(24px, env(safe-area-inset-bottom)) 22px;
+      pointer-events: none;
+    }
+
+    /* Barra di stato superiore */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      min-height: 28px;
+      position: relative;
+      z-index: 9999;
+      pointer-events: auto;
+    }
+
+    .status-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 24px;
+    }
+
+    .carrier-top {
+      font-size: 13px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.95);
+      letter-spacing: 0.01em;
+    }
+
+    .status-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      margin-right: -8px;
+      border-radius: 10px;
+      cursor: pointer;
+      touch-action: none;
+      position: relative;
+      z-index: 9999;
+      pointer-events: auto;
+    }
+
+    .status-right svg {
+      display: block;
+      opacity: 0.92;
+    }
+
+    .signal-wrap {
+      display: flex;
+      align-items: flex-end;
+      gap: 1px;
+    }
+
+    .signal-label {
+      font-size: 8px;
+      font-weight: 700;
+      line-height: 1;
+      margin-right: -1px;
+      margin-bottom: 6px;
+      letter-spacing: -0.02em;
+    }
+
+    .battery-pill {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      height: 15px;
+      padding: 0 4px;
+      border: 1.5px solid rgba(255, 255, 255, 0.95);
+      border-radius: 4px;
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      margin-left: 2px;
+    }
+
+    .battery-pill::after {
+      content: "";
+      position: absolute;
+      right: -3.5px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 2px;
+      height: 6px;
+      border-radius: 0 2px 2px 0;
+      background: rgba(255, 255, 255, 0.95);
+    }
+
+    /* Pulsante Ingranaggio sempre accessibile finché Performance Mode è disattivata */
+    .gear-btn {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      left: 16px;
+      z-index: 9999;
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(15, 20, 32, 0.55);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: rgba(255, 255, 255, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      pointer-events: auto;
+      padding: 0;
+      transition: opacity 0.2s ease, transform 0.15s ease;
+    }
+
+    .gear-btn:active {
+      transform: scale(0.92);
+    }
+
+    .gear-btn.hidden-perf {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Icona face-unlock centrata in alto */
+    .face-unlock-wrap {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      margin-top: 8px;
+      margin-bottom: 10px;
+      pointer-events: none;
+    }
+
+    /* Sezione Orologio */
+    .clock-section {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      pointer-events: none;
+      margin-top: 4px;
+    }
+
+    .clock-section.align-center {
+      align-items: center;
+      text-align: center;
+    }
+
+    .clock-scale-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      transform: scale(var(--clock-scale));
+      transform-origin: top left;
+      transition: transform 0.15s ease;
+    }
+
+    .clock-section.align-center .clock-scale-wrap {
+      align-items: center;
+      transform-origin: top center;
+    }
+
+    .carrier-above {
+      font-size: 16px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.95);
+      margin-bottom: 4px;
+      padding-left: 2px;
+      letter-spacing: -0.01em;
+    }
+
+    .clock-time {
+      font-size: 78px;
+      line-height: 0.96;
+      font-weight: var(--clock-weight);
+      letter-spacing: -0.03em;
+      color: #ffffff;
+      text-shadow: 0 3px 18px rgba(0, 0, 0, 0.36);
+      font-variant-numeric: tabular-nums;
+      transition: opacity 0.12s ease;
+    }
+
+    .clock-time.style-pixel {
+      font-size: 92px;
+      letter-spacing: -0.05em;
+    }
+
+    .clock-time.style-minimal {
+      font-size: 68px;
+      letter-spacing: -0.04em;
+    }
+
+    .date-custom-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-top: 2px;
+      padding-left: 2px;
+      color: rgba(255, 255, 255, 0.95);
+      text-shadow: 0 3px 16px rgba(0, 0, 0, 0.32);
+    }
+
+    .date-custom-dm {
+      font-size: 62px;
+      line-height: 0.95;
+      font-weight: var(--clock-weight);
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .date-custom-dm .slash {
+      color: rgba(255, 255, 255, 0.55);
+      font-weight: 200;
+    }
+
+    .date-custom-weekday {
+      font-size: 21px;
+      font-weight: 300;
+      letter-spacing: 0.04em;
+      color: rgba(255, 255, 255, 0.78);
+      margin-top: 6px;
+    }
+
+    .date-standard {
+      margin-top: 10px;
+      font-size: 18px;
+      font-weight: 400;
+      color: rgba(255, 255, 255, 0.92);
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    .weather-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+      padding-left: 2px;
+      color: rgba(255, 255, 255, 0.95);
+      text-shadow: 0 3px 16px rgba(0, 0, 0, 0.32);
+    }
+
+    .weather-temp {
+      font-size: 58px;
+      line-height: 0.95;
+      font-weight: var(--clock-weight);
+      letter-spacing: -0.02em;
+    }
+
+    .weather-icon-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 16px;
+    }
+
+    .spacer {
+      flex: 1;
+    }
+
+    /* Footer inferiore estetico */
+    .lock-footer {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+      pointer-events: none;
+    }
+
+    .shortcut-icon {
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.9);
+    }
+
+    .bottom-hint {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.8);
+      text-align: center;
+      letter-spacing: 0.01em;
+      max-width: 60%;
+      line-height: 1.25;
+    }
+
+    /* AREE SEGRETE (sotto al tasto ingranaggio e al modale) */
+    .secret-zone {
+      position: fixed;
+      bottom: 0;
+      width: 50%;
+      height: 42%;
+      z-index: 20;
+      background: transparent;
+      border: none;
+      outline: none;
+      margin: 0;
+      padding: 0;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+    }
+
+    .secret-zone-left {
+      left: 0;
+    }
+
+    .secret-zone-right {
+      right: 0;
+    }
+
+    .secret-zone.debug-left {
+      border: 2px dashed rgba(96, 165, 250, 0.9);
+      background: rgba(59, 130, 246, 0.18);
+    }
+
+    .secret-zone.debug-right {
+      border: 2px dashed rgba(52, 211, 153, 0.9);
+      background: rgba(16, 185, 129, 0.18);
+    }
+
+    .zone-label {
+      display: none;
+      padding: 8px 12px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+      color: #ffffff;
+      pointer-events: none;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .secret-zone.debug-left .zone-label {
+      display: block;
+      background: rgba(37, 99, 235, 0.9);
+    }
+
+    .secret-zone.debug-right .zone-label {
+      display: block;
+      background: rgba(5, 150, 105, 0.9);
+    }
+
+    /* Modale Impostazioni */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      background: rgba(0, 0, 0, 0.68);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 0;
+      pointer-events: auto;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    @media (min-width: 640px) {
+      .modal-backdrop {
+        align-items: center;
+        padding: 16px;
+      }
+    }
+
+    .modal-panel {
+      width: 100%;
+      max-width: 440px;
+      max-height: 90vh;
+      background: #10141f;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 24px 24px 0 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    @media (min-width: 640px) {
+      .modal-panel {
+        border-radius: 24px;
+      }
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      flex-shrink: 0;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    .modal-subtitle {
+      margin: 2px 0 0 0;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.55);
+    }
+
+    .close-btn {
+      border: none;
+      border-radius: 999px;
+      padding: 8px 14px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .modal-body {
+      padding: 16px 20px 28px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card-status {
+      background: rgba(79, 70, 229, 0.16);
+      border-color: rgba(129, 140, 248, 0.35);
+    }
+
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      text-align: center;
+    }
+
+    .stat-box {
+      background: rgba(0, 0, 0, 0.28);
+      border-radius: 10px;
+      padding: 8px 6px;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.6);
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .stat-value {
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .btn {
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .btn:active {
+      opacity: 0.8;
+    }
+
+    .btn-primary {
+      background: #2563eb;
+      border-color: #3b82f6;
+    }
+
+    .btn-emerald {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: rgba(52, 211, 153, 0.45);
+      color: #d1fae5;
+    }
+
+    .btn.active {
+      background: rgba(59, 130, 246, 0.32);
+      border-color: rgba(96, 165, 250, 0.85);
+      color: #dbeafe;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+    }
+
+    .toggle-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    .toggle-sub {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.55);
+      margin-top: 2px;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      background-color: rgba(255, 255, 255, 0.2);
+      border-radius: 999px;
+      transition: 0.2s;
+      cursor: pointer;
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background-color: #ffffff;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+
+    .switch input:checked + .slider {
+      background-color: #10b981;
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(20px);
+    }
+
+    .field-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.72);
+      margin-bottom: 4px;
+      display: block;
+    }
+
+    .text-input, .select-input {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(0, 0, 0, 0.35);
+      color: #ffffff;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .range-input {
+      width: 100%;
+      accent-color: #3b82f6;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      color: rgba(255, 255, 255, 0.8);
+      margin-left: 6px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <!-- Sfondo -->
+  <div id="lockscreenBg" class="lockscreen-bg"></div>
+  <div class="bg-vignette"></div>
+
+  <!-- Pulsante Ingranaggio sempre visibile finché Modalità Performance è disattivata -->
+  <button id="gearBtn" class="gear-btn" type="button" aria-label="Apri impostazioni" title="Impostazioni">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="3"></circle>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+    </svg>
+  </button>
+
+  <!-- Schermata di blocco -->
+  <main class="lockscreen">
+    <!-- Barra di stato -->
+    <header class="status-bar">
+      <div class="status-left">
+        <span id="carrierTop" class="carrier-top hidden">ho.</span>
+      </div>
+
+      <!-- Batteria / Area long-press 1 secondo per aprire SEMPRE le impostazioni -->
+      <div id="batteryTrigger" class="status-right" title="Tieni premuto 1 secondo per aprire le impostazioni">
+        <!-- Bluetooth -->
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"></polyline>
+        </svg>
+        <!-- Silenzioso -->
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+          <line x1="2" y1="2" x2="22" y2="22"></line>
+        </svg>
+        <!-- Segnale 4G+ -->
+        <div class="signal-wrap">
+          <span class="signal-label">4G+</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="2" y="15" width="3" height="6" rx="0.8" />
+            <rect x="7" y="11" width="3" height="10" rx="0.8" />
+            <rect x="12" y="7" width="3" height="14" rx="0.8" />
+            <rect x="17" y="3" width="3" height="18" rx="0.8" />
+          </svg>
+        </div>
+        <!-- Batteria a pillola -->
+        <div class="battery-pill">
+          <span id="batteryPercent">29</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Icona Face Unlock centrata in alto -->
+    <div id="faceUnlockWrap" class="face-unlock-wrap">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9.5"></circle>
+        <circle cx="9" cy="10" r="0.9" fill="rgba(255,255,255,0.88)" stroke="none"></circle>
+        <circle cx="15" cy="10" r="0.9" fill="rgba(255,255,255,0.88)" stroke="none"></circle>
+        <path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"></path>
+      </svg>
+    </div>
+
+    <!-- Blocco Orologio / Data / Meteo -->
+    <section id="clockSection" class="clock-section">
+      <div class="clock-scale-wrap">
+        <div id="carrierAbove" class="carrier-above">ho.</div>
+        <div id="clockTime" class="clock-time">--:--</div>
+
+        <!-- Data stile mio impilata -->
+        <div id="dateCustomRow" class="date-custom-row">
+          <span id="dateCustomDM" class="date-custom-dm">--<span class="slash">/</span>--</span>
+          <span id="dateCustomWeekday" class="date-custom-weekday">---</span>
+        </div>
+
+        <!-- Data standard per Pixel / Minimal -->
+        <div id="dateStandard" class="date-standard hidden">---</div>
+
+        <!-- Riga Meteo -->
+        <div id="weatherRow" class="weather-row">
+          <span id="weatherTemp" class="weather-temp">3°</span>
+          <span id="weatherIconWrap" class="weather-icon-wrap"></span>
+        </div>
+      </div>
+    </section>
+
+    <div class="spacer"></div>
+
+    <!-- Barra inferiore -->
+    <footer class="lock-footer">
+      <div class="shortcut-icon">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="9"></circle>
+          <circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"></circle>
+        </svg>
+      </div>
+      <span id="bottomHint" class="bottom-hint">Trascina in alto per sbloccare</span>
+      <div class="shortcut-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M9 3L7.17 5H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.17L15 3H9zm3 14a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/>
+        </svg>
+      </div>
+    </footer>
+  </main>
+
+  <!-- AREE SEGRETE (z-index basso, sotto a ingranaggio e impostazioni) -->
+  <button id="zoneAdvance" class="secret-zone secret-zone-left" type="button" aria-label="Avanza di 1 minuto">
+    <span class="zone-label">+1 min</span>
+  </button>
+  <button id="zoneRewind" class="secret-zone secret-zone-right" type="button" aria-label="Avvia o pausa rewind">
+    <span class="zone-label">Rewind 1 min/s</span>
+  </button>
+
+  <!-- Modale Impostazioni -->
+  <div id="settingsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Impostazioni TimeLine">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title">Impostazioni TimeLine</h2>
+          <p class="modal-subtitle">Tieni premuta la batteria per 1s per riaprire sempre</p>
+        </div>
+        <button id="closeSettingsBtn" class="close-btn" type="button">Chiudi</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Stato attuale -->
+        <div class="card card-status">
+          <div class="status-grid">
+            <div class="stat-box">
+              <span class="stat-label">Ora reale</span>
+              <span id="statRealTime" class="stat-value">--:--</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Ora mostrata</span>
+              <span id="statShownTime" class="stat-value">--:--</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Offset</span>
+              <span id="statOffset" class="stat-value">+0 min</span>
+            </div>
+          </div>
+          <div id="statRewindState" style="font-size:11px; text-align:center; color:#cbd5e1;">
+            Rewind: fermo
+          </div>
+
+          <div class="btn-grid-2">
+            <button id="btnPlus1" class="btn btn-primary" type="button">+1 min</button>
+            <button id="btnMinus1" class="btn" type="button">-1 min</button>
+          </div>
+          <div class="btn-grid-2">
+            <button id="btnToggleRewind" class="btn btn-emerald" type="button">Avvia Rewind (1m/s)</button>
+            <button id="btnResetReal" class="btn" type="button">↺ Ora reale</button>
+          </div>
+        </div>
+
+        <!-- Toggle principali -->
+        <div class="card">
+          <label class="toggle-row">
+            <div>
+              <div class="toggle-title">
+                Schermo sempre attivo (Anti-blocco)
+                <span id="wakeLockBadge" class="badge">Off</span>
+              </div>
+              <div class="toggle-sub">Impedisce lo spegnimento durante la preparazione</div>
+            </div>
+            <span class="switch">
+              <input id="wakeLockToggle" type="checkbox" />
+              <span class="slider"></span>
+            </span>
+          </label>
+
+          <label class="toggle-row">
+            <div>
+              <div class="toggle-title">Modalità Performance</div>
+              <div class="toggle-sub">Nasconde il tasto ingranaggio in alto a sinistra</div>
+            </div>
+            <span class="switch">
+              <input id="performanceToggle" type="checkbox" />
+              <span class="slider"></span>
+            </span>
+          </label>
+
+          <label class="toggle-row">
+            <div>
+              <div class="toggle-title">Mostra aree segrete</div>
+              <div class="toggle-sub">Evidenzia le zone "+1 min" e "Rewind 1 min/s"</div>
+            </div>
+            <span class="switch">
+              <input id="showZonesToggle" type="checkbox" />
+              <span class="slider"></span>
+            </span>
+          </label>
+        </div>
+
+        <!-- Sfondo -->
+        <div class="card">
+          <span class="field-label">Immagine di sfondo personale</span>
+          <div class="btn-grid-2">
+            <label class="btn" style="cursor:pointer;">
+              Carica immagine
+              <input id="wallpaperInput" type="file" accept="image/*" class="hidden" />
+            </label>
+            <button id="removeWallpaperBtn" class="btn" type="button">Rimuovi sfondo</button>
+          </div>
+        </div>
+
+        <!-- Stile orologio -->
+        <div class="card">
+          <span class="field-label">Stile orologio</span>
+          <div class="btn-grid-3">
+            <button class="btn style-btn active" type="button" data-style="custom">Stile Mio</button>
+            <button class="btn style-btn" type="button" data-style="pixel">Pixel</button>
+            <button class="btn style-btn" type="button" data-style="minimal">Minimal</button>
+          </div>
+
+          <div style="margin-top:6px;">
+            <span class="field-label">Scala / Dimensione: <span id="scaleLabel">100%</span></span>
+            <input id="scaleRange" class="range-input" type="range" min="70" max="135" value="100" />
+          </div>
+
+          <div>
+            <span class="field-label">Peso carattere</span>
+            <div class="btn-grid-3">
+              <button class="btn weight-btn" type="button" data-weight="200">Sottile</button>
+              <button class="btn weight-btn active" type="button" data-weight="300">Normale</button>
+              <button class="btn weight-btn" type="button" data-weight="500">Medio</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Operatore / Batteria / Meteo -->
+        <div class="card">
+          <div class="btn-grid-2">
+            <div>
+              <label class="field-label" for="carrierInput">Compagnia telefonica</label>
+              <input id="carrierInput" class="text-input" type="text" value="ho." maxlength="14" />
+            </div>
+            <div>
+              <label class="field-label" for="batteryInput">Batteria (%)</label>
+              <input id="batteryInput" class="text-input" type="number" min="1" max="100" value="29" />
+            </div>
+          </div>
+          <div class="chip-row">
+            <button class="chip" type="button" data-carrier="ho.">ho.</button>
+            <button class="chip" type="button" data-carrier="TIM">TIM</button>
+            <button class="chip" type="button" data-carrier="Vodafone">Vodafone</button>
+            <button class="chip" type="button" data-carrier="WindTre">WindTre</button>
+            <button class="chip" type="button" data-carrier="Iliad">Iliad</button>
+            <button class="chip" type="button" data-carrier="Fastweb">Fastweb</button>
+          </div>
+
+          <div class="btn-grid-2" style="margin-top:4px;">
+            <div>
+              <label class="field-label" for="tempInput">Temperatura</label>
+              <input id="tempInput" class="text-input" type="text" value="3°" maxlength="6" />
+            </div>
+            <div>
+              <label class="field-label" for="weatherSelect">Icona meteo</label>
+              <select id="weatherSelect" class="select-input">
+                <option value="sun">Sole</option>
+                <option value="cloud">Nuvole</option>
+                <option value="rain">Pioggia</option>
+                <option value="night">Notte</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Toggle visibilità elementi -->
+        <div class="card">
+          <span class="field-label">Visibilità elementi</span>
+          <label class="toggle-row">
+            <span class="toggle-title">Data</span>
+            <span class="switch">
+              <input id="toggleDate" type="checkbox" checked />
+              <span class="slider"></span>
+            </span>
+          </label>
+          <label class="toggle-row">
+            <span class="toggle-title">Meteo</span>
+            <span class="switch">
+              <input id="toggleWeather" type="checkbox" checked />
+              <span class="slider"></span>
+            </span>
+          </label>
+          <label class="toggle-row">
+            <span class="toggle-title">Icona face-unlock</span>
+            <span class="switch">
+              <input id="toggleFace" type="checkbox" checked />
+              <span class="slider"></span>
+            </span>
+          </label>
+          <label class="toggle-row">
+            <span class="toggle-title">Testo "Trascina in alto per sbloccare"</span>
+            <span class="switch">
+              <input id="toggleHint" type="checkbox" checked />
+              <span class="slider"></span>
+            </span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // Stato applicativo
+      var offsetMinutes = 0;
+      var isRewinding = false;
+      var rewindTimer = null;
+      var currentStyle = "custom";
+      var wakeLockSentinel = null;
+      var wakeLockWanted = false;
+      var holdTimer = null;
+
+      var WEATHER_ICONS = {
+        sun: '<svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="4.5"></circle><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="2" x2="12" y2="4.5"></line><line x1="12" y1="19.5" x2="12" y2="22"></line><line x1="2" y1="12" x2="4.5" y2="12"></line><line x1="19.5" y1="12" x2="22" y2="12"></line><line x1="4.9" y1="4.9" x2="6.7" y2="6.7"></line><line x1="17.3" y1="17.3" x2="19.1" y2="19.1"></line><line x1="19.1" y1="4.9" x2="17.3" y2="6.7"></line><line x1="6.7" y1="17.3" x2="4.9" y2="19.1"></line></g></svg>',
+        cloud: '<svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg>',
+        rain: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 15.58A5 5 0 0 0 18 6h-1.26A8 8 0 1 0 4 14.25" fill="currentColor" fill-opacity="0.25"/><line x1="8" y1="17" x2="7" y2="21"></line><line x1="12" y1="17" x2="11" y2="21"></line><line x1="16" y1="17" x2="15" y2="21"></line></svg>',
+        night: '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>'
+      };
+
+      function byId(id) {
+        return document.getElementById(id);
+      }
+
+      var el = {
+        bg: byId("lockscreenBg"),
+        gearBtn: byId("gearBtn"),
+        batteryTrigger: byId("batteryTrigger"),
+        batteryPercent: byId("batteryPercent"),
+        carrierTop: byId("carrierTop"),
+        carrierAbove: byId("carrierAbove"),
+        faceUnlockWrap: byId("faceUnlockWrap"),
+        clockSection: byId("clockSection"),
+        clockTime: byId("clockTime"),
+        dateCustomRow: byId("dateCustomRow"),
+        dateCustomDM: byId("dateCustomDM"),
+        dateCustomWeekday: byId("dateCustomWeekday"),
+        dateStandard: byId("dateStandard"),
+        weatherRow: byId("weatherRow"),
+        weatherTemp: byId("weatherTemp"),
+        weatherIconWrap: byId("weatherIconWrap"),
+        bottomHint: byId("bottomHint"),
+        zoneAdvance: byId("zoneAdvance"),
+        zoneRewind: byId("zoneRewind"),
+        settingsModal: byId("settingsModal"),
+        closeSettingsBtn: byId("closeSettingsBtn"),
+        statRealTime: byId("statRealTime"),
+        statShownTime: byId("statShownTime"),
+        statOffset: byId("statOffset"),
+        statRewindState: byId("statRewindState"),
+        btnPlus1: byId("btnPlus1"),
+        btnMinus1: byId("btnMinus1"),
+        btnToggleRewind: byId("btnToggleRewind"),
+        btnResetReal: byId("btnResetReal"),
+        wakeLockToggle: byId("wakeLockToggle"),
+        wakeLockBadge: byId("wakeLockBadge"),
+        performanceToggle: byId("performanceToggle"),
+        showZonesToggle: byId("showZonesToggle"),
+        wallpaperInput: byId("wallpaperInput"),
+        removeWallpaperBtn: byId("removeWallpaperBtn"),
+        scaleRange: byId("scaleRange"),
+        scaleLabel: byId("scaleLabel"),
+        carrierInput: byId("carrierInput"),
+        batteryInput: byId("batteryInput"),
+        tempInput: byId("tempInput"),
+        weatherSelect: byId("weatherSelect"),
+        toggleDate: byId("toggleDate"),
+        toggleWeather: byId("toggleWeather"),
+        toggleFace: byId("toggleFace"),
+        toggleHint: byId("toggleHint")
+      };
+
+      function safeVibrate(ms) {
+        try {
+          if (navigator && typeof navigator.vibrate === "function") {
+            navigator.vibrate(ms);
+          }
+        } catch (err) {
+          // Ignora eventuali errori di vibrazione
+        }
+      }
+
+      function safeGetStorage(key) {
+        try {
+          return window.localStorage.getItem(key);
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function safeSetStorage(key, val) {
+        try {
+          window.localStorage.setItem(key, val);
+        } catch (err) {
+          // Ignora errori quota o privacy
+        }
+      }
+
+      function getSafeOffset() {
+        if (typeof offsetMinutes !== "number" || !isFinite(offsetMinutes)) {
+          offsetMinutes = 0;
+        }
+        return Math.round(offsetMinutes);
+      }
+
+      function formatHHMM(date) {
+        var hh = String(date.getHours()).padStart(2, "0");
+        var mm = String(date.getMinutes()).padStart(2, "0");
+        return hh + ":" + mm;
+      }
+
+      function renderClock() {
+        var safeOffset = getSafeOffset();
+        var realDate = new Date();
+        var shownDate = new Date(Date.now() + safeOffset * 60000);
+
+        var shownStr = formatHHMM(shownDate);
+        var realStr = formatHHMM(realDate);
+
+        el.clockTime.textContent = shownStr;
+
+        var giorni = ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"];
+        var giorniUpper = ["DOM", "LUN", "MAR", "MER", "GIO", "VEN", "SAB"];
+        var mesi = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
+
+        var dd = String(shownDate.getDate()).padStart(2, "0");
+        var mo = String(shownDate.getMonth() + 1).padStart(2, "0");
+
+        el.dateCustomDM.innerHTML = dd + '<span class="slash">/</span>' + mo;
+        el.dateCustomWeekday.textContent = giorniUpper[shownDate.getDay()];
+        el.dateStandard.textContent = giorni[shownDate.getDay()] + " " + shownDate.getDate() + " " + mesi[shownDate.getMonth()];
+
+        // Aggiorna riepilogo impostazioni
+        el.statRealTime.textContent = realStr;
+        el.statShownTime.textContent = shownStr;
+        el.statOffset.textContent = (safeOffset > 0 ? "+" : "") + safeOffset + " min";
+        el.statRewindState.textContent = isRewinding ? "Rewind: IN CORSO (1 min/sec)" : "Rewind: fermo";
+        el.btnToggleRewind.textContent = isRewinding ? "Pausa Rewind (1m/s)" : "Avvia Rewind (1m/s)";
+      }
+
+      function stopRewind() {
+        isRewinding = false;
+        if (rewindTimer !== null) {
+          clearInterval(rewindTimer);
+          rewindTimer = null;
+        }
+        renderClock();
+      }
+
+      function toggleRewind() {
+        if (isRewinding) {
+          stopRewind();
+          safeVibrate(15);
+          return;
+        }
+        if (getSafeOffset() <= 0) {
+          safeVibrate(10);
+          return;
+        }
+        isRewinding = true;
+        safeVibrate(15);
+        renderClock();
+
+        rewindTimer = setInterval(function () {
+          var current = getSafeOffset();
+          if (current <= 0) {
+            offsetMinutes = 0;
+            stopRewind();
+            safeVibrate(25);
+            return;
+          }
+          offsetMinutes = current - 1;
+          renderClock();
+          if (offsetMinutes <= 0) {
+            offsetMinutes = 0;
+            stopRewind();
+            safeVibrate(25);
+          }
+        }, 1000);
+      }
+
+      function addMinutes(delta) {
+        offsetMinutes = getSafeOffset() + delta;
+        renderClock();
+        safeVibrate(15);
+      }
+
+      function resetToRealTime() {
+        stopRewind();
+        offsetMinutes = 0;
+        renderClock();
+        safeVibrate(20);
+      }
+
+      function openSettings() {
+        renderClock();
+        el.settingsModal.classList.add("open");
+      }
+
+      function closeSettings() {
+        el.settingsModal.classList.remove("open");
+      }
+
+      function applyStyle(style) {
+        currentStyle = style;
+        el.clockTime.classList.remove("style-pixel", "style-minimal");
+        el.clockSection.classList.remove("align-center");
+
+        if (style === "custom") {
+          el.carrierAbove.classList.remove("hidden");
+          el.carrierTop.classList.add("hidden");
+          el.dateCustomRow.classList.toggle("hidden", !el.toggleDate.checked);
+          el.dateStandard.classList.add("hidden");
+          el.weatherRow.classList.toggle("hidden", !el.toggleWeather.checked);
+        } else {
+          el.clockSection.classList.add("align-center");
+          el.carrierAbove.classList.add("hidden");
+          el.carrierTop.classList.remove("hidden");
+          el.dateCustomRow.classList.add("hidden");
+          el.dateStandard.classList.toggle("hidden", !el.toggleDate.checked);
+          el.weatherRow.classList.add("hidden");
+          if (style === "pixel") el.clockTime.classList.add("style-pixel");
+          if (style === "minimal") el.clockTime.classList.add("style-minimal");
+        }
+
+        var styleBtns = document.querySelectorAll(".style-btn");
+        for (var i = 0; i < styleBtns.length; i++) {
+          styleBtns[i].classList.toggle("active", styleBtns[i].getAttribute("data-style") === style);
+        }
+      }
+
+      function applyWeight(weight) {
+        document.documentElement.style.setProperty("--clock-weight", String(weight));
+        var btns = document.querySelectorAll(".weight-btn");
+        for (var i = 0; i < btns.length; i++) {
+          btns[i].classList.toggle("active", btns[i].getAttribute("data-weight") === String(weight));
+        }
+      }
+
+      function setCarrier(name) {
+        var val = (name || "").trim() || " ";
+        el.carrierTop.textContent = val;
+        el.carrierAbove.textContent = val;
+        el.carrierInput.value = name || "";
+      }
+
+      // Screen Wake Lock protetto da try/catch
+      function setWakeLockBadge(text, active) {
+        el.wakeLockBadge.textContent = text;
+        el.wakeLockBadge.style.background = active ? "rgba(16, 185, 129, 0.3)" : "rgba(255, 255, 255, 0.12)";
+        el.wakeLockBadge.style.color = active ? "#a7f3d0" : "rgba(255, 255, 255, 0.8)";
+      }
+
+      function requestWakeLock() {
+        try {
+          if (!("wakeLock" in navigator) || !navigator.wakeLock) {
+            setWakeLockBadge("Non supportato", false);
+            el.wakeLockToggle.checked = false;
+            wakeLockWanted = false;
+            return;
+          }
+          navigator.wakeLock.request("screen").then(function (sentinel) {
+            wakeLockSentinel = sentinel;
+            setWakeLockBadge("Attivo", true);
+            try {
+              sentinel.addEventListener("release", function () {
+                if (!wakeLockWanted) setWakeLockBadge("Off", false);
+              });
+            } catch (e) {}
+          }).catch(function () {
+            setWakeLockBadge("Bloccato", false);
+            el.wakeLockToggle.checked = false;
+            wakeLockWanted = false;
+          });
+        } catch (err) {
+          setWakeLockBadge("Non supportato", false);
+          el.wakeLockToggle.checked = false;
+          wakeLockWanted = false;
+        }
+      }
+
+      function releaseWakeLock() {
+        wakeLockWanted = false;
+        try {
+          if (wakeLockSentinel && typeof wakeLockSentinel.release === "function") {
+            wakeLockSentinel.release().catch(function () {});
+          }
+        } catch (err) {}
+        wakeLockSentinel = null;
+        setWakeLockBadge("Off", false);
+      }
+
+      // --- EVENT LISTENERS ---
+      el.gearBtn.addEventListener("click", openSettings);
+      el.closeSettingsBtn.addEventListener("click", closeSettings);
+      el.settingsModal.addEventListener("click", function (e) {
+        if (e.target === el.settingsModal) closeSettings();
+      });
+
+      // Long press (1s) sulla batteria: funziona sempre con pointer/mouse/touch
+      function startBatteryHold() {
+        clearBatteryHold();
+        holdTimer = setTimeout(function () {
+          safeVibrate(30);
+          openSettings();
+        }, 1000);
+      }
+
+      function clearBatteryHold() {
+        if (holdTimer !== null) {
+          clearTimeout(holdTimer);
+          holdTimer = null;
+        }
+      }
+
+      el.batteryTrigger.addEventListener("pointerdown", startBatteryHold);
+      el.batteryTrigger.addEventListener("pointerup", clearBatteryHold);
+      el.batteryTrigger.addEventListener("pointercancel", clearBatteryHold);
+      el.batteryTrigger.addEventListener("pointerleave", clearBatteryHold);
+      el.batteryTrigger.addEventListener("touchstart", startBatteryHold, { passive: true });
+      el.batteryTrigger.addEventListener("touchend", clearBatteryHold);
+      el.batteryTrigger.addEventListener("touchcancel", clearBatteryHold);
+
+      // Aree segrete
+      el.zoneAdvance.addEventListener("click", function () {
+        addMinutes(1);
+      });
+      el.zoneRewind.addEventListener("click", function () {
+        toggleRewind();
+      });
+
+      // Pulsanti rapidi modale
+      el.btnPlus1.addEventListener("click", function () { addMinutes(1); });
+      el.btnMinus1.addEventListener("click", function () { addMinutes(-1); });
+      el.btnToggleRewind.addEventListener("click", toggleRewind);
+      el.btnResetReal.addEventListener("click", resetToRealTime);
+
+      // Toggle principali
+      el.wakeLockToggle.addEventListener("change", function (e) {
+        wakeLockWanted = Boolean(e.target.checked);
+        if (wakeLockWanted) {
+          requestWakeLock();
+        } else {
+          releaseWakeLock();
+        }
+      });
+
+      document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "visible" && wakeLockWanted) {
+          requestWakeLock();
+        }
+      });
+
+      el.performanceToggle.addEventListener("change", function (e) {
+        el.gearBtn.classList.toggle("hidden-perf", Boolean(e.target.checked));
+      });
+
+      el.showZonesToggle.addEventListener("change", function (e) {
+        var show = Boolean(e.target.checked);
+        el.zoneAdvance.classList.toggle("debug-left", show);
+        el.zoneRewind.classList.toggle("debug-right", show);
+      });
+
+      // Sfondo personalizzato con FileReader
+      el.wallpaperInput.addEventListener("change", function (e) {
+        var file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          var reader = new FileReader();
+          reader.onload = function (ev) {
+            var dataUrl = ev.target && ev.target.result;
+            if (dataUrl) {
+              document.documentElement.style.setProperty("--bg-image", "url('" + dataUrl + "')");
+              el.bg.classList.add("has-custom-image");
+              safeSetStorage("timeline_bg", dataUrl);
+            }
+          };
+          reader.readAsDataURL(file);
+        } catch (err) {}
+      });
+
+      el.removeWallpaperBtn.addEventListener("click", function () {
+        document.documentElement.style.setProperty("--bg-image", "none");
+        el.bg.classList.remove("has-custom-image");
+        try { window.localStorage.removeItem("timeline_bg"); } catch (e) {}
+      });
+
+      // Stile, scala e peso
+      var styleBtns = document.querySelectorAll(".style-btn");
+      for (var i = 0; i < styleBtns.length; i++) {
+        styleBtns[i].addEventListener("click", function () {
+          applyStyle(this.getAttribute("data-style"));
+        });
+      }
+
+      var weightBtns = document.querySelectorAll(".weight-btn");
+      for (var j = 0; j < weightBtns.length; j++) {
+        weightBtns[j].addEventListener("click", function () {
+          applyWeight(this.getAttribute("data-weight"));
+        });
+      }
+
+      el.scaleRange.addEventListener("input", function (e) {
+        var val = Number(e.target.value) || 100;
+        el.scaleLabel.textContent = val + "%";
+        document.documentElement.style.setProperty("--clock-scale", String(val / 100));
+      });
+
+      // Operatore, batteria, temperatura, meteo
+      el.carrierInput.addEventListener("input", function (e) {
+        setCarrier(e.target.value);
+      });
+
+      var chips = document.querySelectorAll(".chip");
+      for (var k = 0; k < chips.length; k++) {
+        chips[k].addEventListener("click", function () {
+          setCarrier(this.getAttribute("data-carrier"));
+          safeVibrate(8);
+        });
+      }
+
+      el.batteryInput.addEventListener("input", function (e) {
+        var num = parseInt(e.target.value, 10);
+        if (isNaN(num)) num = 29;
+        if (num < 1) num = 1;
+        if (num > 100) num = 100;
+        el.batteryPercent.textContent = String(num);
+      });
+
+      el.tempInput.addEventListener("input", function (e) {
+        el.weatherTemp.textContent = e.target.value;
+      });
+
+      el.weatherSelect.addEventListener("change", function (e) {
+        el.weatherIconWrap.innerHTML = WEATHER_ICONS[e.target.value] || WEATHER_ICONS.sun;
+      });
+
+      // Toggle visibilità
+      el.toggleDate.addEventListener("change", function () {
+        applyStyle(currentStyle);
+      });
+      el.toggleWeather.addEventListener("change", function () {
+        applyStyle(currentStyle);
+      });
+      el.toggleFace.addEventListener("change", function (e) {
+        el.faceUnlockWrap.classList.toggle("hidden", !e.target.checked);
+      });
+      el.toggleHint.addEventListener("change", function (e) {
+        el.bottomHint.style.visibility = e.target.checked ? "visible" : "hidden";
+      });
+
+      // --- INIZIALIZZAZIONE ---
+      el.weatherIconWrap.innerHTML = WEATHER_ICONS.sun;
+      applyStyle("custom");
+      applyWeight("300");
+
+      var savedBg = safeGetStorage("timeline_bg");
+      if (savedBg) {
+        document.documentElement.style.setProperty("--bg-image", "url('" + savedBg + "')");
+        el.bg.classList.add("has-custom-image");
+      }
+
+      renderClock();
+      setInterval(renderClock, 1000);
+    })();
+  </script>
+</body>
+</html>
