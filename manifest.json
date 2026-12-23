@@ -1,0 +1,11 @@
+{
+  "name": "TimeLine Clock",
+  "short_name": "TimeLine",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#0b0d17",
+  "theme_color": "#0b0d17",
+  "icons": []
+}
