@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.magma_mattia.twa",
+        "sha256_cert_fingerprints": ["F5:BE:75:CD:1F:62:91:5F:08:A1:23:15:D5:65:01:73:2B:9E:1B:5D:1A:3C:48:6F:9A:77:D0:9E:CB:40:9C:4F"]
+      }
+    }]
